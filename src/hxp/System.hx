@@ -1572,6 +1572,180 @@ class System
 		return seconds;
 	}
 
+	public static function getEnv(name:String, defaultValue:String = null):String
+	{
+		var value = Sys.getEnv(name);
+		return value == null || value == "" ? defaultValue : value;
+	}
+
+	public static function loadEnvFile(path:String = ".env", overwrite:Bool = false):Map<String, String>
+	{
+		var values = new Map<String, String>();
+		if (!FileSystem.exists(path)) return values;
+
+		for (rawLine in File.getContent(path).split("\n"))
+		{
+			var line = StringTools.trim(rawLine);
+			if (line == "" || StringTools.startsWith(line, "#")) continue;
+			if (StringTools.startsWith(line, "export ")) line = StringTools.trim(line.substr(7));
+
+			var equals = line.indexOf("=");
+			if (equals <= 0) continue;
+
+			var key = StringTools.trim(line.substr(0, equals));
+			var value = StringTools.trim(line.substr(equals + 1));
+
+			if (value.length >= 2
+				&& ((StringTools.startsWith(value, "\"") && StringTools.endsWith(value, "\""))
+					|| (StringTools.startsWith(value, "'") && StringTools.endsWith(value, "'"))))
+			{
+				value = value.substr(1, value.length - 2);
+			}
+
+			values.set(key, value);
+			if (overwrite || Sys.getEnv(key) == null) Sys.putEnv(key, value);
+		}
+
+		return values;
+	}
+
+	public static function download(url:String, path:String, headers:Map<String, String> = null):Bool
+	{
+		#if sys
+		var directory = Path.directory(path);
+		if (directory != "") mkdir(directory);
+
+		if (commandExists("curl"))
+		{
+			var args = ["-fsSL", "-o", path];
+
+			if (headers != null)
+			{
+				for (key in headers.keys())
+				{
+					args.push("-H");
+					args.push(key + ": " + headers.get(key));
+				}
+			}
+
+			args.push(url);
+			return Sys.command("curl", args) == 0 && FileSystem.exists(path);
+		}
+
+		try
+		{
+			var output = new BytesOutput();
+			var http = new haxe.Http(url);
+			var failed = false;
+
+			if (headers != null)
+			{
+				for (key in headers.keys()) http.setHeader(key, headers.get(key));
+			}
+
+			http.onError = function(_) failed = true;
+			http.customRequest(false, output);
+
+			if (failed) return false;
+
+			File.saveBytes(path, output.getBytes());
+			return true;
+		}
+		catch (e:Dynamic)
+		{
+			return false;
+		}
+		#else
+		return false;
+		#end
+	}
+
+	public static function extract(zipPath:String, targetDirectory:String):Array<String>
+	{
+		var extracted = [];
+		if (!FileSystem.exists(zipPath)) return extracted;
+
+		var input = File.read(zipPath, true);
+		var entries = haxe.zip.Reader.readZip(input);
+		input.close();
+
+		for (entry in entries)
+		{
+			var name = StringTools.replace(entry.fileName, "\\", "/");
+			if (name == "" || name.indexOf("..") > -1) continue;
+
+			var target = Path.join([targetDirectory, name]);
+
+			if (StringTools.endsWith(name, "/"))
+			{
+				mkdir(target);
+				continue;
+			}
+
+			mkdir(Path.directory(target));
+			File.saveBytes(target, haxe.zip.Reader.unzip(entry));
+			extracted.push(target);
+		}
+
+		return extracted;
+	}
+
+	public static function parallel(tasks:Array<Void->Void>, maxThreads:Int = 0):Void
+	{
+		if (tasks == null || tasks.length == 0) return;
+
+		#if (target.threaded)
+		var threads = maxThreads > 0 ? maxThreads : processorCores;
+		if (threads < 1) threads = 1;
+		if (threads > tasks.length) threads = tasks.length;
+
+		if (threads == 1)
+		{
+			for (task in tasks) task();
+			return;
+		}
+
+		var queue = tasks.copy();
+		var mutex = new sys.thread.Mutex();
+		var done = new sys.thread.Lock();
+		var errors = [];
+
+		for (i in 0...threads)
+		{
+			sys.thread.Thread.create(function()
+			{
+				while (true)
+				{
+					mutex.acquire();
+					var task = queue.length > 0 ? queue.shift() : null;
+					mutex.release();
+
+					if (task == null) break;
+
+					try
+					{
+						task();
+					}
+					catch (e:Dynamic)
+					{
+						mutex.acquire();
+						errors.push(e);
+						mutex.release();
+					}
+				}
+
+				done.release();
+			});
+		}
+
+		for (i in 0...threads) done.wait();
+
+		if (errors.length > 0) throw errors[0];
+		#else
+		for (task in tasks) task();
+		#end
+	}
+
 	// Get & Set Methods
 
 	private static function get_hostArchitecture():HostArchitecture
