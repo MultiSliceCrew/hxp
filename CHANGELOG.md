@@ -1,3 +1,12 @@
+1.4.0 (11/30/2026)
+------------------
+
+* Added `Git` with repository checks, commit hash, branch, tag, describe, local changes, changed files, commit count, date and message, remotes and web URLs
+* Added `Haxelib.getLibraryFolder()`, `isInstalled()`, `getDevPath()`, `getCurrentVersion()`, `getActivePath()`, `getGitPath()`, `getGitCommit()`, `getGitRemoteURL()` and `readInfo()`
+* Added `System.which()`, `commandExists()`, `readJSON()`, `writeJSON()`, `listFiles()`, `getDirectorySize()`, `getFileHash()`, `formatBytes()` and `measure()`
+* Added `Log.success()` and `Log.section()`
+* The library now lives at MultiSliceCrew/hxp
+
 1.3.2 (11/24/2026)
 ------------------
 

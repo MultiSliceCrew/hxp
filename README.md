@@ -97,12 +97,38 @@ Once installed, run the following command to install the `hxp` command alias:
     haxelib run hxp --install-hxp-alias
 
 
+Build Helpers
+=============
+
+```haxe
+Log.section("Build");
+
+if (Git.isRepository())
+	Log.info("Commit " + Git.getCommitHash(null, true) + " on " + Git.getBranch());
+
+if (!System.commandExists("git"))
+	Log.warn("git is not installed");
+
+var lime = Haxelib.getActivePath("lime");
+var limeCommit = Haxelib.getGitCommit("lime", true);
+
+var config = System.readJSON("config.json", {});
+System.writeJSON({version: "1.0.0"}, "export/build.json");
+
+for (png in System.listFiles("assets", true, ["png"]))
+	Log.info(png + " " + System.formatBytes(sys.FileSystem.stat(png).size));
+
+System.measure("Packing", () -> System.compress("export/bin", "export/game.zip"));
+Log.success("Build ready");
+```
+
+
 Development Builds
 ==================
 
 Clone the HXP repository:
 
-    git clone https://github.com/openfl/hxp
+    git clone https://github.com/MultiSliceCrew/hxp
 
 
 Tell haxelib where your development copy of HXP is installed:
