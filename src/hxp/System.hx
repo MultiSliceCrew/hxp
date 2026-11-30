@@ -1419,6 +1419,158 @@ class System
 		File.saveContent(path, text);
 	}
 
+	public static function which(command:String):Null<String>
+	{
+		if (command == null || command == "") return null;
+
+		if (Path.isAbsolute(command) || command.indexOf("/") > -1 || command.indexOf("\\") > -1)
+		{
+			return FileSystem.exists(command) ? command : null;
+		}
+
+		var pathValue = Sys.getEnv("PATH");
+		if (pathValue == null) return null;
+
+		var windows = hostPlatform == WINDOWS;
+		var extensions = [""];
+
+		if (windows)
+		{
+			var pathExt = Sys.getEnv("PATHEXT");
+			extensions = pathExt == null ? [".exe", ".bat", ".cmd", ".com", ""] : pathExt.toLowerCase().split(";").concat([""]);
+		}
+
+		for (directory in pathValue.split(windows ? ";" : ":"))
+		{
+			if (directory == "") continue;
+
+			for (extension in extensions)
+			{
+				var candidate = Path.join([directory, command + extension]);
+				if (FileSystem.exists(candidate) && !FileSystem.isDirectory(candidate)) return candidate;
+			}
+		}
+
+		return null;
+	}
+
+	public static function commandExists(command:String):Bool
+	{
+		return which(command) != null;
+	}
+
+	public static function readJSON(path:String, defaultValue:Dynamic = null):Dynamic
+	{
+		if (!FileSystem.exists(path)) return defaultValue;
+
+		try
+		{
+			return Json.parse(File.getContent(path));
+		}
+		catch (e:Dynamic)
+		{
+			return defaultValue;
+		}
+	}
+
+	public static function writeJSON(data:Dynamic, path:String, pretty:Bool = true):Void
+	{
+		var directory = Path.directory(path);
+		if (directory != "") mkdir(directory);
+		File.saveContent(path, Json.stringify(data, null, pretty ? "\t" : null));
+	}
+
+	public static function listFiles(directory:String, recursive:Bool = true, extensions:Array<String> = null, relative:Bool = false):Array<String>
+	{
+		var result = [];
+		if (!FileSystem.exists(directory) || !FileSystem.isDirectory(directory)) return result;
+
+		var filter = null;
+
+		if (extensions != null && extensions.length > 0)
+		{
+			filter = [for (extension in extensions) StringTools.replace(extension, ".", "").toLowerCase()];
+		}
+
+		var pending = [""];
+
+		while (pending.length > 0)
+		{
+			var current = pending.shift();
+			var absolute = current == "" ? directory : Path.join([directory, current]);
+
+			for (entry in FileSystem.readDirectory(absolute))
+			{
+				var child = current == "" ? entry : current + "/" + entry;
+				var childPath = Path.join([directory, child]);
+
+				if (FileSystem.isDirectory(childPath))
+				{
+					if (recursive) pending.push(child);
+					continue;
+				}
+
+				if (filter != null && filter.indexOf(Path.extension(entry).toLowerCase()) == -1) continue;
+				result.push(relative ? child : childPath);
+			}
+		}
+
+		return result;
+	}
+
+	public static function getDirectorySize(directory:String):Float
+	{
+		var size = 0.0;
+
+		for (file in listFiles(directory))
+		{
+			try
+			{
+				size += FileSystem.stat(file).size;
+			}
+			catch (e:Dynamic) {}
+		}
+
+		return size;
+	}
+
+	public static function getFileHash(path:String, algorithm:String = "sha1"):String
+	{
+		if (!FileSystem.exists(path) || FileSystem.isDirectory(path)) return "";
+
+		var bytes = File.getBytes(path);
+
+		return switch (algorithm.toLowerCase())
+		{
+			case "md5": haxe.crypto.Md5.make(bytes).toHex();
+			case "sha256": haxe.crypto.Sha256.make(bytes).toHex();
+			case "crc32": StringTools.hex(haxe.crypto.Crc32.make(bytes), 8).toLowerCase();
+			default: haxe.crypto.Sha1.make(bytes).toHex();
+		}
+	}
+
+	public static function formatBytes(bytes:Float):String
+	{
+		var units = ["B", "KB", "MB", "GB", "TB"];
+		var index = 0;
+
+		while (bytes >= 1024 && index < units.length - 1)
+		{
+			bytes /= 1024;
+			index++;
+		}
+
+		return (index == 0 ? Std.string(Std.int(bytes)) : Std.string(Math.round(bytes * 100) / 100)) + " " + units[index];
+	}
+
+	public static function measure<T>(label:String, task:Void->T):T
+	{
+		var start = haxe.Timer.stamp();
+		var result = task();
+		Log.info(label + " took " + (Math.round((haxe.Timer.stamp() - start) * 1000) / 1000) + "s");
+		return result;
+	}
+
 	// Get & Set Methods
 
 	private static function get_hostArchitecture():HostArchitecture

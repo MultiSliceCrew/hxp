@@ -194,6 +194,23 @@ class Log
 		}
 	}
 
+	public static function success(message:String):Void
+	{
+		if (!mute && message != "")
+		{
+			println("\x1b[32;1mDone:\x1b[0m \x1b[1m" + message + "\x1b[0m");
+		}
+	}
+
+	public static function section(title:String):Void
+	{
+		if (!mute && title != "")
+		{
+			println("");
+			println(accentColor + "== " + title + " ==" + resetColor);
+		}
+	}
+
 	public static function warn(message:String, verboseMessage:String = "", allowRepeat:Bool = false):Void
 	{
 		if (!mute)
