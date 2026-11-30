@@ -1746,6 +1746,126 @@ class System
 		#end
 	}
 
+	public static function exec(command:String, args:Array<String> = null, path:String = null, input:String = null):ProcessResult
+	{
+		var cwd = Sys.getCwd();
+		var result:ProcessResult = {exitCode: -1, stdout: "", stderr: "", seconds: 0};
+		var start = haxe.Timer.stamp();
+
+		try
+		{
+			if (path != null && path != "") Sys.setCwd(path);
+
+			var process = new Process(command, args != null ? args : []);
+
+			if (input != null)
+			{
+				process.stdin.writeString(input);
+			}
+
+			process.stdin.close();
+
+			var errors = "";
+			#if (target.threaded)
+			var lock = new sys.thread.Lock();
+			sys.thread.Thread.create(function()
+			{
+				try
+				{
+					errors = process.stderr.readAll().toString();
+				}
+				catch (e:Dynamic) {}
+				lock.release();
+			});
+			result.stdout = process.stdout.readAll().toString();
+			lock.wait();
+			#else
+			result.stdout = process.stdout.readAll().toString();
+			errors = process.stderr.readAll().toString();
+			#end
+
+			result.stderr = errors;
+			result.exitCode = process.exitCode(true);
+			process.close();
+		}
+		catch (e:Dynamic)
+		{
+			result.stderr = Std.string(e);
+		}
+
+		Sys.setCwd(cwd);
+		result.seconds = haxe.Timer.stamp() - start;
+		return result;
+	}
+
+	public static function retry(task:Void->Void, attempts:Int = 3, delay:Float = 1, backoff:Float = 2):Bool
+	{
+		var wait = delay;
+
+		for (attempt in 1...attempts + 1)
+		{
+			try
+			{
+				task();
+				return true;
+			}
+			catch (e:Dynamic)
+			{
+				if (attempt >= attempts)
+				{
+					Log.warn("Failed after " + attempts + " attempts: " + Std.string(e), "", true);
+					return false;
+				}
+
+				Log.info("Attempt " + attempt + " failed, retrying in " + wait + "s");
+				Sys.sleep(wait);
+				wait *= backoff;
+			}
+		}
+
+		return false;
+	}
+
+	public static function zipDirectory(directory:String, zipPath:String, patterns:Array<String> = null, ignore:Array<String> = null, level:Int = 6):Int
+	{
+		var files = Glob.find(directory, patterns != null ? patterns : ["**"], ignore);
+		var entries = new List<Entry>();
+
+		for (file in files)
+		{
+			var source = Path.join([directory, file]);
+			var bytes = File.getBytes(source);
+			var entry:Entry = {
+				fileName: file,
+				fileSize: bytes.length,
+				fileTime: FileSystem.stat(source).mtime,
+				compressed: false,
+				dataSize: bytes.length,
+				data: bytes,
+				crc32: haxe.crypto.Crc32.make(bytes)
+			};
+
+			if (level > 0) haxe.zip.Tools.compress(entry, level);
+			entries.add(entry);
+		}
+
+		if (dryRun) return files.length;
+
+		var outputDirectory = Path.directory(zipPath);
+		if (outputDirectory != "") mkdir(outputDirectory);
+
+		var output = File.write(zipPath, true);
+		new Writer(output).write(entries);
+		output.close();
+
+		return files.length;
+	}
+
+	public static function timestamp(format:String = "%Y%m%d-%H%M%S"):String
+	{
+		return DateTools.format(Date.now(), format);
+	}
+
 	// Get & Set Methods
 
 	private static function get_hostArchitecture():HostArchitecture
@@ -1923,4 +2043,12 @@ class System
 
 		return _processorCores;
 	}
+}
+
+typedef ProcessResult =
+{
+	var exitCode:Int;
+	var stdout:String;
+	var stderr:String;
+	var seconds:Float;
 }

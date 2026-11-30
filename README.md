@@ -137,6 +137,29 @@ cache.save();
 
 Scripts can read their arguments with `getOption("mode", "release")`, `getBoolOption("fast")`, `defineValue("TARGET")` and `hasFlag("v")`. `System.loadEnvFile()` reads a `.env` file, `System.download()` fetches a file and `System.extract()` unpacks a zip.
 
+Define tasks with dependencies; tasks with `inputs` are skipped when those files did not change:
+
+```haxe
+Tasks.cache = new Cache();
+Tasks.add("assets", () -> copyAssets(), [], "Copy assets", ["assets/**/*.{png,xml,json}"]);
+Tasks.add("build", () -> System.runCommand("", "haxe", ["build.hxml"]), ["assets"], "Compile");
+Tasks.alias("all", ["build"]);
+Tasks.runFromArgs(commandArgs, "all");
+```
+
+`Glob` matches paths with `*`, `**`, `?`, `[...]`, `{a,b}` and `!` negation, and `Glob.find("source", ["*.hx"], ["export/"])` lists files. `System.zipDirectory()` zips a folder with patterns, `System.exec()` returns the exit code, stdout and stderr, and `System.retry()` repeats flaky steps.
+
+On CI, `CI` detects GitHub Actions, GitLab, Azure and others and reads the branch, commit, tag and build number. It writes collapsible groups, error and warning annotations, step outputs, environment variables, the job summary and cache keys:
+
+```haxe
+CI.group("Android", () -> buildAndroid());
+CI.setOutput("version", "1.0.0");
+CI.summaryTable(["Platform", "Size"], [["Android", System.formatBytes(size)]]);
+CI.error("Missing texture", "assets/images/bf.png");
+```
+
+`Hmm` reads `hmm.json`, checks installed libraries against it (`Hmm.report()`), installs the outdated ones, changes refs and versions and pins git libraries to their installed commit with `Hmm.lock()`.
+
 Create a new script with:
 
     hxp init build.hxp

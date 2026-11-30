@@ -1,3 +1,12 @@
+1.6.0 (11/30/2026)
+------------------
+
+* Added `Tasks`, a task runner with dependencies, cycle checks, aliases, timings, a task list and skipping when input files did not change
+* Added `Glob` with `*`, `**`, `?`, character classes, `{a,b}` groups and `!` negation, plus `find()`, `filter()` and `.gitignore`-style ignore files
+* Added `CI` to detect GitHub Actions, GitLab CI, Azure Pipelines, CircleCI, Travis, AppVeyor, Bitrise, Jenkins, Codemagic and Buildkite, with branch, commit, tag, pull request, run URL, log groups, annotations, masks, step outputs, environment and path updates, job summaries and cache keys
+* Added `Hmm` to read, check, install, edit and lock `hmm.json` dependencies, keeping the file's indentation and key order
+* Added `System.exec()`, `retry()`, `zipDirectory()` and `timestamp()`
+
 1.5.1 (11/30/2026)
 ------------------
 
