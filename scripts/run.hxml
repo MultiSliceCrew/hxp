@@ -1,3 +1,4 @@
 -main RunScript
 -cp ../src
+-cp .
 -neko ../run.n
