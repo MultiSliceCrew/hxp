@@ -1,3 +1,13 @@
+1.5.0 (11/30/2026)
+------------------
+
+* Fix `haxelib run hxp`, which imported the removed `InterpHelper`; the command-line tools are now built into `run.n`
+* Added `hxp init [file]` to create a script and `hxp --version`
+* Added `Cache` to skip build steps when their files did not change
+* Added `System.parallel()`, `getEnv()`, `loadEnvFile()`, `download()` and `extract()`
+* Added `Script.hasFlag()`, `hasDefine()`, `getDefine()`, `hasOption()`, `getOption()`, `getOptions()`, `getIntOption()` and `getBoolOption()`
+* Fix `-D name=value` storing the whole argument as the define name
+
 1.4.0 (11/30/2026)
 ------------------
 

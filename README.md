@@ -122,6 +122,25 @@ System.measure("Packing", () -> System.compress("export/bin", "export/game.zip")
 Log.success("Build ready");
 ```
 
+Skip work that is already done, and run tasks on every core:
+
+```haxe
+var cache = new Cache();
+
+cache.run("textures", System.listFiles("assets/images", true, ["png"]), function()
+{
+	System.parallel([for (png in System.listFiles("assets/images", true, ["png"])) () -> compressTexture(png)]);
+});
+
+cache.save();
+```
+
+Scripts can read their arguments with `getOption("mode", "release")`, `getBoolOption("fast")`, `getDefine("TARGET")` and `hasFlag("v")`. `System.loadEnvFile()` reads a `.env` file, `System.download()` fetches a file and `System.extract()` unpacks a zip.
+
+Create a new script with:
+
+    hxp init build.hxp
+
 
 Development Builds
 ==================

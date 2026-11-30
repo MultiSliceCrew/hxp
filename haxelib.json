@@ -4,8 +4,8 @@
 	"license": "MIT",
 	"tags": [],
 	"description": "Cross-platform build tools for desktop, mobile, web and consoles",
-	"version": "1.4.0",
-	"releasenote": "Git helpers, local haxelib info, which, JSON files, file listing and hashing, and new log styles",
+	"version": "1.5.0",
+	"releasenote": "Working haxelib runner, hxp init, Cache, parallel tasks, env files, downloads, zip extraction and Script option helpers",
 	"contributors": [
 		"singmajesty",
 		"bowlerhat",
