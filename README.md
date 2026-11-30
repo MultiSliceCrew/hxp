@@ -135,7 +135,7 @@ cache.run("textures", System.listFiles("assets/images", true, ["png"]), function
 cache.save();
 ```
 
-Scripts can read their arguments with `getOption("mode", "release")`, `getBoolOption("fast")`, `getDefine("TARGET")` and `hasFlag("v")`. `System.loadEnvFile()` reads a `.env` file, `System.download()` fetches a file and `System.extract()` unpacks a zip.
+Scripts can read their arguments with `getOption("mode", "release")`, `getBoolOption("fast")`, `defineValue("TARGET")` and `hasFlag("v")`. `System.loadEnvFile()` reads a `.env` file, `System.download()` fetches a file and `System.extract()` unpacks a zip.
 
 Create a new script with:
 

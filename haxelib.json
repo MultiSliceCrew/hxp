@@ -4,7 +4,7 @@
 	"license": "MIT",
 	"tags": [],
 	"description": "Cross-platform build tools for desktop, mobile, web and consoles",
-	"version": "1.5.0",
+	"version": "1.5.1",
 	"releasenote": "Working haxelib runner, hxp init, Cache, parallel tasks, env files, downloads, zip extraction and Script option helpers",
 	"contributors": [
 		"singmajesty",

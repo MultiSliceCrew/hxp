@@ -201,12 +201,7 @@ class Script
 		return flags.exists(key) || flags.exists(name);
 	}
 
-	public function hasDefine(name:String):Bool
-	{
-		return defines.exists(name);
-	}
-
-	public function getDefine(name:String, defaultValue:String = null):String
+	public function defineValue(name:String, defaultValue:String = null):String
 	{
 		return defines.exists(name) ? defines.get(name) : defaultValue;
 	}

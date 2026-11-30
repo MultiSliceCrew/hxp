@@ -1,3 +1,8 @@
+1.5.1 (11/30/2026)
+------------------
+
+* Removed `Script.hasDefine()` and `Script.getDefine()`, which broke projects that already declare them (such as Lime `project.hxp` files); use `Script.defineValue()` or `defines`
+
 1.5.0 (11/30/2026)
 ------------------
 
@@ -5,7 +10,7 @@
 * Added `hxp init [file]` to create a script and `hxp --version`
 * Added `Cache` to skip build steps when their files did not change
 * Added `System.parallel()`, `getEnv()`, `loadEnvFile()`, `download()` and `extract()`
-* Added `Script.hasFlag()`, `hasDefine()`, `getDefine()`, `hasOption()`, `getOption()`, `getOptions()`, `getIntOption()` and `getBoolOption()`
+* Added `Script.hasFlag()`, `defineValue()`, `hasOption()`, `getOption()`, `getOptions()`, `getIntOption()` and `getBoolOption()`
 * Fix `-D name=value` storing the whole argument as the define name
 
 1.4.0 (11/30/2026)
