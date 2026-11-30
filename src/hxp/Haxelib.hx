@@ -503,4 +503,86 @@ class Haxelib
 
 		return regexp.match(other);
 	}
+
+	public static function getLibraryFolder(name:String):String
+	{
+		var repository = getRepositoryPath();
+		if (repository == "") return "";
+		return Path.join([repository, StringTools.replace(name.toLowerCase(), ".", ",")]);
+	}
+
+	public static function isInstalled(name:String):Bool
+	{
+		var folder = getLibraryFolder(name);
+		return folder != "" && FileSystem.exists(folder);
+	}
+
+	public static function getDevPath(name:String):String
+	{
+		var file = Path.join([getLibraryFolder(name), ".dev"]);
+		return FileSystem.exists(file) ? StringTools.trim(File.getContent(file)) : "";
+	}
+
+	public static function getCurrentVersion(name:String):String
+	{
+		var file = Path.join([getLibraryFolder(name), ".current"]);
+		return FileSystem.exists(file) ? StringTools.trim(File.getContent(file)) : "";
+	}
+
+	public static function getActivePath(name:String):String
+	{
+		var dev = getDevPath(name);
+		if (dev != "" && FileSystem.exists(dev)) return dev;
+
+		var folder = getLibraryFolder(name);
+		if (folder == "" || !FileSystem.exists(folder)) return "";
+
+		var current = getCurrentVersion(name);
+		if (current != "")
+		{
+			var versionFolder = Path.join([folder, StringTools.replace(current, ".", ",")]);
+			if (FileSystem.exists(versionFolder)) return versionFolder;
+		}
+
+		return folder;
+	}
+
+	public static function getGitPath(name:String):String
+	{
+		var active = getActivePath(name);
+		if (active != "" && FileSystem.exists(Path.join([active, ".git"]))) return active;
+
+		var folder = getLibraryFolder(name);
+		if (folder == "" || !FileSystem.exists(folder)) return "";
+
+		var gitFolder = Path.join([folder, "git"]);
+		if (FileSystem.exists(Path.join([gitFolder, ".git"]))) return gitFolder;
+
+		for (entry in FileSystem.readDirectory(folder))
+		{
+			var entryPath = Path.join([folder, entry]);
+			if (FileSystem.isDirectory(entryPath) && FileSystem.exists(Path.join([entryPath, ".git"]))) return entryPath;
+		}
+
+		return "";
+	}
+
+	public static function getGitCommit(name:String, short:Bool = false):String
+	{
+		var path = getGitPath(name);
+		return path == "" ? "" : Git.getCommitHash(path, short);
+	}
+
+	public static function getGitRemoteURL(name:String):String
+	{
+		var path = getGitPath(name);
+		return path == "" ? "" : Git.getRemoteURL(path);
+	}
+
+	public static function readInfo(name:String):Dynamic
+	{
+		var active = getActivePath(name);
+		if (active == "") return null;
+		return System.readJSON(Path.join([active, "haxelib.json"]));
+	}
 }
