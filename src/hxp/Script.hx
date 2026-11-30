@@ -130,7 +130,7 @@ class Script
 
 				if (catchDefine)
 				{
-					defines.set(arg, argValue);
+					defines.set(arg.substr(0, equals), argValue);
 					catchDefine = false;
 				}
 				else if (arg.substr(0, 2) == "-D")
@@ -193,5 +193,64 @@ class Script
 
 		command = words.shift();
 		commandArgs = words;
+	}
+
+	public function hasFlag(name:String):Bool
+	{
+		var key = StringTools.startsWith(name, "-") ? name.substr(1) : name;
+		return flags.exists(key) || flags.exists(name);
+	}
+
+	public function hasDefine(name:String):Bool
+	{
+		return defines.exists(name);
+	}
+
+	public function getDefine(name:String, defaultValue:String = null):String
+	{
+		return defines.exists(name) ? defines.get(name) : defaultValue;
+	}
+
+	public function hasOption(name:String):Bool
+	{
+		return options.exists(optionKey(name));
+	}
+
+	public function getOption(name:String, defaultValue:String = null):String
+	{
+		var values = options.get(optionKey(name));
+		return values == null || values.length == 0 ? defaultValue : values[values.length - 1];
+	}
+
+	public function getOptions(name:String):Array<String>
+	{
+		var values = options.get(optionKey(name));
+		return values == null ? [] : values.copy();
+	}
+
+	public function getIntOption(name:String, defaultValue:Int = 0):Int
+	{
+		var value = Std.parseInt(getOption(name, ""));
+		return value == null ? defaultValue : value;
+	}
+
+	public function getBoolOption(name:String, defaultValue:Bool = false):Bool
+	{
+		var value = getOption(name, null);
+		if (value == null) return hasOption(name) ? true : defaultValue;
+		return switch (value.toLowerCase())
+		{
+			case "", "1", "true", "yes", "on": true;
+			case "0", "false", "no", "off": false;
+			default: defaultValue;
+		}
+	}
+
+	@:noCompletion private function optionKey(name:String):String
+	{
+		if (options.exists(name)) return name;
+		if (StringTools.startsWith(name, "--") && options.exists(name.substr(2))) return name.substr(2);
+		if (!StringTools.startsWith(name, "--") && options.exists("--" + name)) return "--" + name;
+		return name;
 	}
 }
