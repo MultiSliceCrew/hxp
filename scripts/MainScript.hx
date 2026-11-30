@@ -35,6 +35,11 @@ class MainScript
 			{
 				Log.enableColor = false;
 			}
+			else if (argument == "-version" || argument == "--version")
+			{
+				Log.println(version);
+				return;
+			}
 			else if (argument == "--install-hxp-alias")
 			{
 				installHXPAlias();
@@ -89,6 +94,12 @@ class MainScript
 			scriptFile = findScriptFile(Sys.getCwd(), command);
 		}
 
+		if (scriptFile == null && command == "init")
+		{
+			createScript(words.length > 0 ? words[0] : "script.hxp");
+			return;
+		}
+
 		if (scriptFile == null)
 		{
 			if (command == "help"
@@ -114,6 +125,50 @@ class MainScript
 		executeScript(scriptFile, command, words.concat(otherArguments));
 	}
 
+	private static function createScript(path:String):Void
+	{
+		if (Path.extension(path) == "") path += ".hxp";
+
+		if (FileSystem.exists(path))
+		{
+			Log.error("\"" + path + "\" already exists");
+			return;
+		}
+
+		var className = Path.withoutExtension(Path.withoutDirectory(path));
+		className = className.substr(0, 1).toUpperCase() + className.substr(1);
+
+		var lines = [
+			"import hxp.*;",
+			"",
+			"class " + className + " extends Script",
+			"{",
+			"\tpublic function new()",
+			"\t{",
+			"\t\tsuper();",
+			"",
+			"\t\tswitch (command)",
+			"\t\t{",
+			"\t\t\tcase \"build\":",
+			"\t\t\t\tbuild();",
+			"\t\t\tdefault:",
+			"\t\t\t\tLog.info(\"Commands: build\");",
+			"\t\t}",
+			"\t}",
+			"",
+			"\tfunction build():Void",
+			"\t{",
+			"\t\tLog.section(\"Build\");",
+			"\t\tLog.success(\"Done\");",
+			"\t}",
+			"}",
+			""
+		];
+
+		System.writeText(lines.join("\n"), path);
+		Log.success("Created " + path);
+	}
+
 	private static function displayHelp(command:String = null):Void
 	{
 		displayInfo(true);
@@ -136,6 +191,13 @@ class MainScript
 		Log.println("");
 
 		Log.println("  \x1b[1m--install-hxp-alias\x1b[0m -- Installs the 'hxp' command alias");
+		Log.println("  \x1b[1m--version\x1b[0m -- Prints the hxp version");
+
+		Log.println("");
+		Log.println(" " + Log.accentColor + "Commands:" + Log.resetColor);
+		Log.println("");
+
+		Log.println("  \x1b[1minit\x1b[0m \x1b[3;37m[file]\x1b[0m -- Creates a new script, script.hxp by default");
 	}
 
 	private static function displayInfo(showLogo:Bool = false, showHint:Bool = false):Void
