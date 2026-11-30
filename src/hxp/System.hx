@@ -1563,12 +1563,13 @@ class System
 		return (index == 0 ? Std.string(Std.int(bytes)) : Std.string(Math.round(bytes * 100) / 100)) + " " + units[index];
 	}
 
-	public static function measure<T>(label:String, task:Void->T):T
+	public static function measure(label:String, task:Void->Void):Float
 	{
 		var start = haxe.Timer.stamp();
-		var result = task();
-		Log.info(label + " took " + (Math.round((haxe.Timer.stamp() - start) * 1000) / 1000) + "s");
-		return result;
+		task();
+		var seconds = haxe.Timer.stamp() - start;
+		Log.info(label + " took " + (Math.round(seconds * 1000) / 1000) + "s");
+		return seconds;
 	}
 
 	// Get & Set Methods
