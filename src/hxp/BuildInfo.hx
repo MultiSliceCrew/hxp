@@ -18,24 +18,10 @@ typedef BuildInfoData =
 	var runURL:String;
 }
 
-/**
-	Collects where a build comes from (the git commit, branch and local changes, the CI run and the date) once,
-	so a project can pass it to the game as defines instead of every macro asking git again.
-
-	```haxe
-	var info = BuildInfo.collect();
-	for (name => value in BuildInfo.defines(info, "GAME"))
-		setHaxedef(name, value);
-	```
-**/
 class BuildInfo
 {
 	private static var cache:Map<String, BuildInfoData> = new Map();
 
-	/**
-		Collects the information of the repository at `path` (the current folder by default).
-		On CI the branch and commit of the run are used when git does not know them, as in a detached checkout.
-	**/
 	public static function collect(path:String = null):BuildInfoData
 	{
 		var key = path == null ? "" : path;
@@ -66,12 +52,6 @@ class BuildInfo
 		return info;
 	}
 
-	/**
-		Turns the information into defines, named with a prefix: `PREFIX_GIT_COMMIT`, `PREFIX_GIT_SHORT_COMMIT`,
-		`PREFIX_GIT_BRANCH`, `PREFIX_GIT_TAG`, `PREFIX_GIT_DIRTY` (only when there are local changes),
-		`PREFIX_GIT_COMMIT_COUNT`, `PREFIX_BUILD_DATE`, `PREFIX_BUILD_NUMBER` and `PREFIX_CI`.
-		Empty values are left out.
-	**/
 	public static function defines(info:BuildInfoData, prefix:String = "BUILD"):Map<String, String>
 	{
 		var result = new Map<String, String>();
@@ -92,9 +72,6 @@ class BuildInfo
 		return result;
 	}
 
-	/**
-		Writes the information as a Haxe class with constants, for projects that prefer a source file to defines.
-	**/
 	public static function writeHaxe(info:BuildInfoData, file:String, className:String = "BuildInfo", packageName:String = ""):Void
 	{
 		var lines = [];

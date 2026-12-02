@@ -8,14 +8,6 @@ typedef TimingEntry =
 	var seconds:Float;
 }
 
-/**
-	Measures how long the steps of a build take and prints a summary.
-
-	```haxe
-	Timings.step("assets", configureAssets);
-	Timings.print();
-	```
-**/
 class Timings
 {
 	public static var enabled:Bool = true;
@@ -33,9 +25,6 @@ class Timings
 		return result;
 	}
 
-	/**
-		Runs a step that returns nothing and records how long it took.
-	**/
 	public static function step(name:String, task:Void->Void):Void
 	{
 		if (!enabled)
@@ -84,9 +73,6 @@ class Timings
 		return sum;
 	}
 
-	/**
-		Prints the steps from the slowest to the fastest, with their share of the total.
-	**/
 	public static function print(title:String = "Timings"):Void
 	{
 		if (!enabled || entries.length == 0) return;
