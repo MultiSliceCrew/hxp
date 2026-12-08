@@ -1,3 +1,10 @@
+1.7.0 (12/08/2026)
+------------------
+
+* Added `HxPKG` to read, check, install, edit and lock `.hxpkg` packages with profiles, and convert `hmm.json` with `fromHmm()`
+* Added `hxp pkg check|install|lock|set|from-hmm|list`, where `+profile` adds a profile's packages to the default ones
+* `HxPKG.installPackage()` moves an installed git library to the wanted commit in place before cloning it again
+
 1.6.0 (11/30/2026)
 ------------------
 

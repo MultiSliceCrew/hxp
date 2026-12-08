@@ -94,6 +94,12 @@ class MainScript
 			scriptFile = findScriptFile(Sys.getCwd(), command);
 		}
 
+		if (scriptFile == null && command == "pkg")
+		{
+			runPackageCommand(words);
+			return;
+		}
+
 		if (scriptFile == null && command == "init")
 		{
 			createScript(words.length > 0 ? words[0] : "script.hxp");
@@ -123,6 +129,41 @@ class MainScript
 
 		if (Log.verbose) displayInfo();
 		executeScript(scriptFile, command, words.concat(otherArguments));
+	}
+
+	private static function runPackageCommand(words:Array<String>):Void
+	{
+		var action = words.length > 0 ? words.shift() : "check";
+		var path = hxp.HxPKG.FILE;
+		var profiles = [for (word in words) if (StringTools.startsWith(word, "+")) word.substr(1)];
+		words = [for (word in words) if (!StringTools.startsWith(word, "+")) word];
+
+		switch (action)
+		{
+			case "check":
+				if (!hxp.HxPKG.report(path, profiles)) Sys.exit(1);
+			case "install":
+				var count = hxp.HxPKG.install(path, profiles, words.length > 0 ? words : null);
+				Log.success("Installed " + count + " libraries");
+				if (!hxp.HxPKG.report(path, profiles)) Sys.exit(1);
+			case "lock":
+				var changed = hxp.HxPKG.lock(path);
+				Log.success(changed.length == 0 ? path + " already matches the installed commits" : "Locked " + changed.join(", "));
+			case "set":
+				if (words.length < 2) Log.error("Usage: hxp pkg set <name> <branch or version>");
+				var pkg = hxp.HxPKG.get(words[0], path);
+				if (pkg == null) Log.error(words[0] + " is not in " + path);
+				var done = hxp.HxPKG.isGit(pkg) ? hxp.HxPKG.setBranch(words[0], words[1], path) : hxp.HxPKG.setVersion(words[0], words[1], path);
+				if (done) Log.success(words[0] + " set to " + words[1]);
+			case "from-hmm":
+				var count = hxp.HxPKG.fromHmm(words.length > 0 ? words[0] : "hmm.json", path);
+				Log.success("Wrote " + count + " packages to " + path);
+			case "list":
+				for (pkg in hxp.HxPKG.read(path, profiles))
+					Log.println(pkg.name + " " + (hxp.HxPKG.isGit(pkg) ? pkg.link + " " + (pkg.branch != null ? pkg.branch : "") : (pkg.version != null ? pkg.version : "latest")));
+			default:
+				Log.error("Usage: hxp pkg <check|install|lock|set|from-hmm|list> [+profile]");
+		}
 	}
 
 	private static function createScript(path:String):Void
