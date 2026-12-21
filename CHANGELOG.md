@@ -1,3 +1,16 @@
+1.8.0 (12/20/2026)
+------------------
+
+* Added `FileSync` to copy only new and changed files into a folder and remove the ones that are gone
+* Added `ArtifactCache` to keep the outputs of slow steps by the hash of their inputs and put them back instead of running the step
+* Added `AssetTools` to check assets (broken JSON, empty files, names that differ by case, oversized textures, duplicates), optimize PNGs with oxipng, optipng or pngcrush, write manifests and pack zips
+* Added `AndroidTools` to find and check the SDK, NDK, build tools, platforms and Java, make version codes, read signing settings from CI secrets and verify APKs
+* Added `AppleTools` to check Xcode, set the version and build number in Info.plist, and install certificates and provisioning profiles from CI secrets
+* Added `PackageSize` to show what takes space inside an APK, AAB or IPA and compare it with an older build
+* Added `ErrorHints` to explain common Haxe, hxcpp, Gradle and Xcode errors in plain words
+* Added `BuildReport` to time steps, list outputs with their size change and write the CI job summary
+* Added `hxp assets`, `hxp size`, `hxp doctor` and `hxp explain`
+
 1.7.0 (12/08/2026)
 ------------------
 

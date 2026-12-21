@@ -4,8 +4,8 @@
 	"license": "MIT",
 	"tags": [],
 	"description": "Cross-platform build tools for desktop, mobile, web and consoles",
-	"version": "1.7.0",
-	"releasenote": "HxPKG support and hxp pkg commands",
+	"version": "1.8.0",
+	"releasenote": "Build caches, asset tools, Android and iOS helpers, build reports and error hints",
 	"contributors": [
 		"singmajesty",
 		"bowlerhat",

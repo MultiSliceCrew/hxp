@@ -100,6 +100,12 @@ class MainScript
 			return;
 		}
 
+		if (scriptFile == null && ["assets", "size", "doctor", "explain"].indexOf(command) >= 0)
+		{
+			runToolCommand(command, words);
+			return;
+		}
+
 		if (scriptFile == null && command == "init")
 		{
 			createScript(words.length > 0 ? words[0] : "script.hxp");
@@ -129,6 +135,64 @@ class MainScript
 
 		if (Log.verbose) displayInfo();
 		executeScript(scriptFile, command, words.concat(otherArguments));
+	}
+
+	private static function runToolCommand(command:String, words:Array<String>):Void
+	{
+		switch (command)
+		{
+			case "assets":
+				var action = words.length > 0 ? words.shift() : "check";
+				var folder = words.length > 0 ? words[0] : "assets";
+				switch (action)
+				{
+					case "check":
+						var report = hxp.AssetTools.check(folder);
+						report.print();
+						if (report.errors.length > 0) Sys.exit(1);
+					case "optimize":
+						var saved = hxp.AssetTools.optimizeImages(folder);
+						Log.info("Saved " + System.formatBytes(saved));
+					case "manifest":
+						var output = words.length > 1 ? words[1] : "manifest.json";
+						Log.info(hxp.AssetTools.writeManifest(folder, output) + " files listed in " + output);
+					case "pack":
+						var output = words.length > 1 ? words[1] : "assets.zip";
+						Log.info(hxp.AssetTools.pack(folder, output) + " files packed into " + output);
+					default:
+						Log.error("Usage: hxp assets <check|optimize|manifest|pack> [folder] [output]");
+				}
+
+			case "size":
+				if (words.length == 0) Log.error("Usage: hxp size <file.apk|file.aab|file.ipa> [older file]");
+				var size = hxp.PackageSize.read(words[0]);
+				size.print();
+				if (words.length > 1) Log.info("Change: " + size.compare(hxp.PackageSize.read(words[1])));
+
+			case "doctor":
+				var target = words.length > 0 ? words[0] : "android";
+				var problems = target == "ios" ? hxp.AppleTools.check() : hxp.AndroidTools.check();
+				if (problems.length == 0)
+				{
+					Log.info("Everything needed for " + target + " builds was found.");
+					if (target != "ios")
+					{
+						Log.info("SDK: " + hxp.AndroidTools.findSDK());
+						Log.info("NDK: " + hxp.AndroidTools.findNDK());
+						Log.info("Java: " + hxp.AndroidTools.javaVersion());
+					}
+				}
+				else
+				{
+					for (problem in problems)
+						Log.println("  - " + problem);
+					Sys.exit(1);
+				}
+
+			case "explain":
+				var text = words.length > 0 && sys.FileSystem.exists(words[0]) ? sys.io.File.getContent(words[0]) : Sys.stdin().readAll().toString();
+				if (hxp.ErrorHints.print(text) == 0) Log.info("No known errors found.");
+		}
 	}
 
 	private static function runPackageCommand(words:Array<String>):Void
@@ -239,6 +303,11 @@ class MainScript
 		Log.println("");
 
 		Log.println("  \x1b[1minit\x1b[0m \x1b[3;37m[file]\x1b[0m -- Creates a new script, script.hxp by default");
+		Log.println("  \x1b[1mpkg\x1b[0m \x1b[3;37m<check|install|lock|set|from-hmm|list>\x1b[0m -- Manages .hxpkg packages");
+		Log.println("  \x1b[1massets\x1b[0m \x1b[3;37m<check|optimize|manifest|pack> [folder]\x1b[0m -- Checks, optimizes and packs assets");
+		Log.println("  \x1b[1msize\x1b[0m \x1b[3;37m<file> [older file]\x1b[0m -- Shows what takes space in an APK, AAB or IPA");
+		Log.println("  \x1b[1mdoctor\x1b[0m \x1b[3;37m[android|ios]\x1b[0m -- Checks the SDK, NDK, Java or Xcode");
+		Log.println("  \x1b[1mexplain\x1b[0m \x1b[3;37m[log file]\x1b[0m -- Explains common build errors in a log");
 	}
 
 	private static function displayInfo(showLogo:Bool = false, showHint:Bool = false):Void
