@@ -1,3 +1,12 @@
+1.9.0 (12/23/2026)
+------------------
+
+* Added `PackageInstaller`, which installs the libraries of `.hxpkg` at the same time, straight at the wanted commit without history, and tries failed downloads again. `hxp pkg install` uses it and takes `--jobs=8`, `--attempts=3` and `--skip-submodules=lime`
+* Added `NativeLibrary` to show what takes space inside a `.so` (code, exception tables, relocations, symbols, debug information) and what can be made smaller
+* `PackageSize` reads only the index of the package, so a 1 GB APK takes a tenth of a second instead of being loaded whole, looks inside its native libraries and gives advice. `hxp size` also takes a `.so`
+* Added `Parallel.each()` to run any function over a list on several threads
+* `hxp pkg` and `hxp size` work in folders that have a `project.hxp` or `script.hxp`
+
 1.8.0 (12/20/2026)
 ------------------
 

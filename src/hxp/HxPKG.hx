@@ -182,6 +182,12 @@ class HxPKG
 		return count;
 	}
 
+	public static function installAll(path:String = FILE, ?extraProfiles:Array<String>, only:Array<String> = null,
+			?options:PackageInstaller.PackageInstallOptions):Array<PackageInstaller.PackageInstallResult>
+	{
+		return PackageInstaller.install([for (pkg in read(path, extraProfiles)) if (only == null || only.indexOf(pkg.name) >= 0) pkg], options);
+	}
+
 	public static function installPackage(pkg:HxPKGPackage):Bool
 	{
 		var args:Array<String>;

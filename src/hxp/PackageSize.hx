@@ -1,8 +1,21 @@
 package hxp;
 
+import haxe.io.Bytes;
 import haxe.zip.Reader;
+import haxe.zip.Uncompress;
 import sys.FileSystem;
 import sys.io.File;
+import sys.io.FileInput;
+import sys.io.FileSeek;
+
+private typedef PackageEntry =
+{
+	var name:String;
+	var packed:Float;
+	var unpacked:Float;
+	var stored:Bool;
+	var offset:Int;
+}
 
 /**
 	What takes space inside an APK, AAB, IPA or any zip: sizes grouped into native libraries,
@@ -37,6 +50,10 @@ class PackageSize
 	**/
 	public var largest(default, null):Array<{name:String, packed:Float, unpacked:Float}> = [];
 
+	public var libraries(default, null):Array<NativeLibrary> = [];
+
+	public var storedLibraries(default, null):Float = 0;
+
 	public var error(default, null):Null<String> = null;
 
 	public function new(path:String)
@@ -62,14 +79,19 @@ class PackageSize
 		var input = File.read(path, true);
 		try
 		{
-			for (entry in Reader.readZip(input))
+			for (entry in readEntries(input, result.fileBytes))
 			{
-				var packed:Float = entry.compressed ? entry.dataSize : entry.fileSize;
-				result.unpackedBytes += entry.fileSize;
+				result.unpackedBytes += entry.unpacked;
 
-				var group = groupOf(entry.fileName);
-				result.groups.set(group, (result.groups.exists(group) ? result.groups.get(group) : 0) + packed);
-				result.largest.push({name: entry.fileName, packed: packed, unpacked: entry.fileSize});
+				var group = groupOf(entry.name);
+				result.groups.set(group, (result.groups.exists(group) ? result.groups.get(group) : 0) + entry.packed);
+				result.largest.push({name: entry.name, packed: entry.packed, unpacked: entry.unpacked});
+
+				if (!StringTools.endsWith(entry.name, ".so") || !StringTools.startsWith(group, "native libs")) continue;
+				if (entry.stored) result.storedLibraries += entry.packed;
+				if (entry.unpacked < 1048576) continue;
+				var library = readLibrary(input, entry);
+				if (library != null) result.libraries.push(library);
 			}
 		}
 		catch (e:Dynamic)
@@ -78,6 +100,7 @@ class PackageSize
 		}
 		input.close();
 
+		result.libraries.sort(function(a, b) return a.bytes < b.bytes ? 1 : -1);
 		result.largest.sort(function(a, b) return a.packed < b.packed ? 1 : (a.packed > b.packed ? -1 : 0));
 		if (result.largest.length > topCount) result.largest.resize(topCount);
 
@@ -101,6 +124,126 @@ class PackageSize
 		return "other";
 	}
 
+	public function advice():Array<String>
+	{
+		var result = [];
+		if (storedLibraries > 10485760)
+		{
+			result.push('${System.formatBytes(storedLibraries)} of native libraries are not compressed. Compressing them (jniLibs.useLegacyPackaging in Gradle, '
+				+ 'compress-native-libs in Lime) makes the download much smaller, but the installed app a little bigger');
+		}
+		for (library in libraries)
+			for (line in library.advice())
+				result.push(line);
+		return result;
+	}
+
+	private static function readEntries(input:FileInput, size:Float):Array<PackageEntry>
+	{
+		var tail = Std.int(Math.min(size, 65557));
+		input.seek(Std.int(size - tail), FileSeek.SeekBegin);
+		var end = input.read(tail);
+		var at = tail - 22;
+		while (at >= 0 && end.getInt32(at) != 0x06054B50)
+			at--;
+
+		var count = at >= 0 ? end.getUInt16(at + 10) : 0xFFFF;
+		if (count == 0xFFFF)
+		{
+			input.seek(0, FileSeek.SeekBegin);
+			return [
+				for (entry in Reader.readZip(input))
+					{
+						name: entry.fileName,
+						packed: entry.compressed ? entry.dataSize : entry.fileSize,
+						unpacked: entry.fileSize,
+						stored: !entry.compressed,
+						offset: -1
+					}
+			];
+		}
+
+		input.seek(end.getInt32(at + 16), FileSeek.SeekBegin);
+		var directory = input.read(end.getInt32(at + 12));
+		var result:Array<PackageEntry> = [];
+		var position = 0;
+		for (index in 0...count)
+		{
+			if (directory.getInt32(position) != 0x02014B50) break;
+			var nameLength = directory.getUInt16(position + 28);
+			result.push({
+				name: directory.getString(position + 46, nameLength),
+				packed: directory.getInt32(position + 20),
+				unpacked: directory.getInt32(position + 24),
+				stored: directory.getUInt16(position + 10) == 0,
+				offset: directory.getInt32(position + 42)
+			});
+			position += 46 + nameLength + directory.getUInt16(position + 30) + directory.getUInt16(position + 32);
+		}
+		return result;
+	}
+
+	private static function readLibrary(input:FileInput, entry:PackageEntry):Null<NativeLibrary>
+	{
+		if (entry.offset < 0) return null;
+		input.seek(entry.offset, FileSeek.SeekBegin);
+		var header = input.read(30);
+		var start = entry.offset + 30 + header.getUInt16(26) + header.getUInt16(28);
+		var name = Path.withoutDirectory(entry.name);
+
+		if (entry.stored)
+		{
+			return NativeLibrary.parse(name, entry.unpacked, function(offset, length)
+			{
+				input.seek(start + offset, FileSeek.SeekBegin);
+				return input.read(length);
+			});
+		}
+
+		var temporary = System.getTemporaryFile(".so");
+		var library:Null<NativeLibrary> = null;
+		try
+		{
+			input.seek(start, FileSeek.SeekBegin);
+			inflate(input, Std.int(entry.packed), temporary);
+			library = NativeLibrary.read(temporary);
+			library.rename(name);
+		}
+		catch (e:Dynamic) {}
+		if (FileSystem.exists(temporary)) FileSystem.deleteFile(temporary);
+		return library;
+	}
+
+	private static function inflate(input:FileInput, length:Int, target:String):Void
+	{
+		var stream = new Uncompress(-15);
+		stream.setFlushMode(haxe.zip.FlushMode.SYNC);
+		var output = File.write(target, true);
+		var source = Bytes.alloc(65536);
+		var block = Bytes.alloc(262144);
+		var left = length;
+		var done = false;
+		while (!done && left > 0)
+		{
+			var size = Std.int(Math.min(left, source.length));
+			input.readFullBytes(source, 0, size);
+			left -= size;
+			var chunk = size == source.length ? source : source.sub(0, size);
+			var position = 0;
+			while (!done)
+			{
+				var step = stream.execute(chunk, position, block, 0);
+				output.writeFullBytes(block, 0, step.write);
+				position += step.read;
+				done = step.done;
+				if (step.write < block.length && position >= size) break;
+				if (step.write == 0 && step.read == 0) break;
+			}
+		}
+		stream.close();
+		output.close();
+	}
+
 	/**
 		Prints the sizes.
 	**/
@@ -117,6 +260,10 @@ class PackageSize
 			Log.println('  $name: ${System.formatBytes(groups.get(name))}');
 		for (entry in largest)
 			Log.println('    ${entry.name}: ${System.formatBytes(entry.packed)}');
+		for (library in libraries)
+			library.print();
+		for (line in advice())
+			Log.info(line);
 	}
 
 	/**

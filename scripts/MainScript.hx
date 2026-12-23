@@ -89,6 +89,18 @@ class MainScript
 			if (scriptFile == null) command = firstArgument;
 		}
 
+		if (scriptFile == null && command == "pkg" && FileSystem.exists(hxp.HxPKG.FILE))
+		{
+			runPackageCommand(words, otherArguments);
+			return;
+		}
+
+		if (scriptFile == null && command == "size" && words.length > 0 && FileSystem.exists(words[0]))
+		{
+			runToolCommand(command, words);
+			return;
+		}
+
 		if (scriptFile == null)
 		{
 			scriptFile = findScriptFile(Sys.getCwd(), command);
@@ -96,7 +108,7 @@ class MainScript
 
 		if (scriptFile == null && command == "pkg")
 		{
-			runPackageCommand(words);
+			runPackageCommand(words, otherArguments);
 			return;
 		}
 
@@ -164,7 +176,15 @@ class MainScript
 				}
 
 			case "size":
-				if (words.length == 0) Log.error("Usage: hxp size <file.apk|file.aab|file.ipa> [older file]");
+				if (words.length == 0) Log.error("Usage: hxp size <file.apk|file.aab|file.ipa|file.so> [older file]");
+				if (Path.extension(words[0]) == "so")
+				{
+					var library = hxp.NativeLibrary.read(words[0]);
+					library.print();
+					for (line in library.advice())
+						Log.info(line);
+					return;
+				}
 				var size = hxp.PackageSize.read(words[0]);
 				size.print();
 				if (words.length > 1) Log.info("Change: " + size.compare(hxp.PackageSize.read(words[1])));
@@ -195,7 +215,39 @@ class MainScript
 		}
 	}
 
-	private static function runPackageCommand(words:Array<String>):Void
+	private static function optionValue(arguments:Array<String>, name:String):Null<String>
+	{
+		for (argument in arguments)
+			if (StringTools.startsWith(argument, '--$name=')) return argument.substr(name.length + 3);
+		return null;
+	}
+
+	private static function installPackages(path:String, profiles:Array<String>, words:Array<String>, arguments:Array<String>):Void
+	{
+		var jobs = optionValue(arguments, "jobs");
+		var attempts = optionValue(arguments, "attempts");
+		var skip = optionValue(arguments, "skip-submodules");
+		var results = hxp.HxPKG.installAll(path, profiles, words.length > 0 ? words : null, {
+			jobs: jobs != null ? Std.parseInt(jobs) : 8,
+			attempts: attempts != null ? Std.parseInt(attempts) : 3,
+			skipSubmodules: skip != null ? skip.split(",") : [],
+			onDone: function(result)
+			{
+				if (!result.ok) Log.println("  \x1b[31m" + result.name + "\x1b[0m failed: " + result.message);
+				else if (result.changed) Log.println("  " + result.name + " (" + Math.round(result.seconds * 10) / 10 + "s)");
+			}
+		});
+		var changed = [for (result in results) if (result.changed) result].length;
+		var failed = [for (result in results) if (!result.ok) result.name];
+		if (failed.length > 0)
+		{
+			Log.warn("Could not install " + failed.join(", "), "", true);
+			Sys.exit(1);
+		}
+		Log.success("Installed " + changed + " libraries, " + (results.length - changed) + " were ready");
+	}
+
+	private static function runPackageCommand(words:Array<String>, arguments:Array<String>):Void
 	{
 		var action = words.length > 0 ? words.shift() : "check";
 		var path = hxp.HxPKG.FILE;
@@ -207,9 +259,7 @@ class MainScript
 			case "check":
 				if (!hxp.HxPKG.report(path, profiles)) Sys.exit(1);
 			case "install":
-				var count = hxp.HxPKG.install(path, profiles, words.length > 0 ? words : null);
-				Log.success("Installed " + count + " libraries");
-				if (!hxp.HxPKG.report(path, profiles)) Sys.exit(1);
+				installPackages(path, profiles, words, arguments);
 			case "lock":
 				var changed = hxp.HxPKG.lock(path);
 				Log.success(changed.length == 0 ? path + " already matches the installed commits" : "Locked " + changed.join(", "));
@@ -303,9 +353,9 @@ class MainScript
 		Log.println("");
 
 		Log.println("  \x1b[1minit\x1b[0m \x1b[3;37m[file]\x1b[0m -- Creates a new script, script.hxp by default");
-		Log.println("  \x1b[1mpkg\x1b[0m \x1b[3;37m<check|install|lock|set|from-hmm|list>\x1b[0m -- Manages .hxpkg packages");
+		Log.println("  \x1b[1mpkg\x1b[0m \x1b[3;37m<check|install|lock|set|from-hmm|list>\x1b[0m -- Manages .hxpkg packages. install takes --jobs=8, --attempts=3 and --skip-submodules=lime");
 		Log.println("  \x1b[1massets\x1b[0m \x1b[3;37m<check|optimize|manifest|pack> [folder]\x1b[0m -- Checks, optimizes and packs assets");
-		Log.println("  \x1b[1msize\x1b[0m \x1b[3;37m<file> [older file]\x1b[0m -- Shows what takes space in an APK, AAB or IPA");
+		Log.println("  \x1b[1msize\x1b[0m \x1b[3;37m<file> [older file]\x1b[0m -- Shows what takes space in an APK, AAB, IPA or .so and what can be smaller");
 		Log.println("  \x1b[1mdoctor\x1b[0m \x1b[3;37m[android|ios]\x1b[0m -- Checks the SDK, NDK, Java or Xcode");
 		Log.println("  \x1b[1mexplain\x1b[0m \x1b[3;37m[log file]\x1b[0m -- Explains common build errors in a log");
 	}

@@ -4,8 +4,8 @@
 	"license": "MIT",
 	"tags": [],
 	"description": "Cross-platform build tools for desktop, mobile, web and consoles",
-	"version": "1.8.0",
-	"releasenote": "Build caches, asset tools, Android and iOS helpers, build reports and error hints",
+	"version": "1.9.0",
+	"releasenote": "Parallel package installs and a report of what takes space in packages and native libraries",
 	"contributors": [
 		"singmajesty",
 		"bowlerhat",

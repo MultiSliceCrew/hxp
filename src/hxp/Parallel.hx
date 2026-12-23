@@ -24,15 +24,21 @@ class Parallel
 
 	public static function run(commands:Array<ParallelCommand>, jobs:Int = 0, ?onDone:ParallelResult->Void):Array<ParallelResult>
 	{
+		return each(commands, execute, jobs, onDone);
+	}
+
+	public static function each<T, R>(items:Array<T>, task:T->R, jobs:Int = 0, ?onDone:R->Void):Array<R>
+	{
 		var limit = jobs > 0 ? jobs : defaultJobs;
-		var results = new Array<ParallelResult>();
-		results.resize(commands.length);
+		var results = new Array<R>();
+		results.resize(items.length);
 
 		#if target.threaded
 		var mutex = new sys.thread.Mutex();
 		var next = 0;
 		var finished = new sys.thread.Lock();
-		var workers = Std.int(Math.min(limit, commands.length));
+		var workers = Std.int(Math.min(limit, items.length));
+		var failure:Null<haxe.Exception> = null;
 
 		for (w in 0...workers)
 		{
@@ -43,11 +49,32 @@ class Parallel
 					mutex.acquire();
 					var index = next++;
 					mutex.release();
-					if (index >= commands.length) break;
-					var result = execute(commands[index]);
+					if (index >= items.length || failure != null) break;
+					var problem:Null<haxe.Exception> = null;
+					var result:Null<R> = null;
+					try
+					{
+						result = task(items[index]);
+					}
+					catch (e:haxe.Exception)
+					{
+						problem = e;
+					}
+
 					mutex.acquire();
-					results[index] = result;
-					if (onDone != null) onDone(result);
+					if (problem == null)
+					{
+						results[index] = result;
+						try
+						{
+							if (onDone != null) onDone(result);
+						}
+						catch (e:haxe.Exception)
+						{
+							problem = e;
+						}
+					}
+					if (failure == null) failure = problem;
 					mutex.release();
 				}
 				finished.release();
@@ -56,10 +83,11 @@ class Parallel
 
 		for (w in 0...workers)
 			finished.wait();
+		if (failure != null) throw failure;
 		#else
-		for (i in 0...commands.length)
+		for (i in 0...items.length)
 		{
-			results[i] = execute(commands[i]);
+			results[i] = task(items[i]);
 			if (onDone != null) onDone(results[i]);
 		}
 		#end
